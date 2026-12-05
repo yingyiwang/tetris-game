@@ -289,12 +289,14 @@ test('testSpawnOverlapEndsGameAndRestartResetsState', testSpawnOverlapEndsGameAn
 
 export function testRejectedRotationKeepsOriginalOrientation() {
   const game = createGame();
-  const original = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 9, y: 0, rotation: 1 };
+  // The piece fits at x=8, but its clockwise rotation would extend past the right wall.
+  const original = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 8, y: 0, rotation: 1 };
   game.current = structuredClone(original);
   gameApi.rotate(game);
   assert.deepEqual(game.current, original);
 
-  game.current = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 3, y: 18, rotation: 1 };
+  // This valid two-row piece would become three rows tall and hit the floor when rotated.
+  game.current = { type: 'T', shape: [[1, 1, 1], [1, 0, 1]], x: 3, y: 18, rotation: 1 };
   const bottomPiece = structuredClone(game.current);
   gameApi.rotate(game);
   assert.deepEqual(game.current, bottomPiece);
