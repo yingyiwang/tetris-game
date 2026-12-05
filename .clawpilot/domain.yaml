@@ -1,11 +1,12 @@
-version: 2
+version: 3
 objects:
 - name: 游戏
   fields:
+  - 状态
   - 分数
   - 已消除行数
   - 等级
-  - 状态
+  - 棋盘
   - 当前方块
   - 下一个方块
   states:
@@ -14,19 +15,14 @@ objects:
   - Game Over
 - name: 棋盘
   fields:
-  - 宽度（10列）
-  - 高度（20行）
-  - 已锁定方块
+  - 棋盘状态
   states: []
 - name: 方块
   fields:
   - 类型
   - 位置
   - 朝向
-  states:
-  - 待生成
-  - 下落中
-  - 已锁定
+  states: []
 - name: 方块袋
   fields:
   - 待取出的方块种类
@@ -36,6 +32,14 @@ objects:
   - 方块类型序列
   states:
   - 7-bag 随机生成
+- name: 暂停控制
+  fields:
+  - 按钮文本
+  - 是否可用
+  states:
+  - 暂停
+  - 继续
+  - 禁用
 rules:
 - id: R-seven-bag
   desc: 采用7-bag随机生成方块，每袋包含七种标准方块各一个；显示下一个方块。
@@ -83,8 +87,8 @@ rules:
   desc: ←/→左右移动，↓软降，空格硬降，↑或X顺时针旋转，P暂停或继续，R重新开始。
   source: REQ-0028
 - id: R-game-status-display
-  desc: 显示当前方块、下一个方块、分数、累计行数、等级及暂停或结束提示。
-  source: REQ-0028
+  desc: Paused时在棋盘显示「已暂停」遮罩并保持静态画面；恢复后遮罩消失。Game Over时显示结束提示，不显示暂停遮罩。
+  source: REQ-0030
 - id: R-BOARD-SIZE
   desc: 棋盘为 10 列、20 行。
   source: REQ-0029
@@ -118,6 +122,36 @@ rules:
 - id: R-KEY-CONTROLS
   desc: ←/→移动，↓软降，空格硬降，↑/X顺时针旋转，P暂停或恢复，R重启。
   source: REQ-0029
+- id: R-game-progress-fields
+  desc: 分数和已消除行数不得小于0，等级不得小于1；非Game Over状态须有当前方块，游戏须有下一个方块。
+  source: REQ-0030
+- id: R-pause-toggle
+  desc: Playing时按P或点击暂停按钮进入Paused；Paused时按P或点击继续按钮恢复Playing。
+  source: REQ-0030
+- id: R-pause-freeze
+  desc: Paused时停止自动下落，保持棋盘、当前方块、下一个方块、分数、已消除行数和等级不变，不重置游戏数据。
+  source: REQ-0030
+- id: R-pause-input
+  desc: Paused时忽略移动、旋转、软降和硬降输入；P和R仍响应。
+  source: REQ-0030
+- id: R-resume-drop
+  desc: 恢复Playing时按当前等级恢复自动下落及游戏输入，暂停时间不计入下落间隔，游戏进度不变。
+  source: REQ-0030
+- id: R-game-over-controls
+  desc: 新方块生成时发生重叠则游戏结束；Game Over时忽略P和暂停操作，不恢复下落，按R重置为Playing。
+  source: REQ-0030
+- id: R-pause-control-state
+  desc: Playing时按钮显示「暂停」，Paused时显示「继续」，Game Over时按钮禁用。
+  source: REQ-0030
+- id: R-pause-key-repeat
+  desc: P键的自动重复事件不触发状态切换；独立的快速按键仍可切换状态。
+  source: REQ-0030
+- id: R-level-progress-preserved
+  desc: 暂停和恢复不影响消行及等级进度；已消除9行后恢复并消至10行，等级升至2，下落间隔为900毫秒。
+  source: REQ-0030
+- id: R-existing-game-rules
+  desc: 保留既有键盘绑定、7-bag方块生成、碰撞、消行和计分规则。
+  source: REQ-0030
 confusables:
 - concept: 7-bag随机
   not:
@@ -161,3 +195,15 @@ confusables:
 - concept: 消行计分
   not:
   - 将双行消除计为 200 分
+- id: CONF-1
+  a: 暂停
+  b: 游戏结束
+  rule: 暂停保留进度并可通过P恢复；游戏结束不可通过P恢复，只能按R重新开始。
+  counterexamples:
+  - 游戏结束后按P不得进入Paused、显示「已暂停」遮罩或恢复下落。
+- id: CONF-2
+  a: 暂停时的输入处理
+  b: 运行中的输入处理
+  rule: 暂停时忽略移动、旋转、软降和硬降输入，但P和R仍响应；运行中接受既有游戏按键输入。
+  counterexamples:
+  - 暂停时按↓不得使方块软降，方块必须保持冻结。

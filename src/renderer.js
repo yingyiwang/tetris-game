@@ -19,6 +19,23 @@ function drawPiece(context, piece, offsetX = 0, offsetY = 0) {
   }));
 }
 
+function drawStatePrompt(context, status) {
+  if (status !== 'paused' && status !== 'ended') return;
+  if (typeof context.fillText !== 'function') return;
+  context.fillStyle = '#fff';
+  context.font = '36px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  if (status === 'paused') {
+    context.fillStyle = 'rgba(0,0,0,0.5)';
+    context.fillRect(0, 0, 300, 600);
+    context.fillStyle = '#fff';
+    context.fillText('已暂停', 150, 300);
+  } else {
+    context.fillText('Game Over', 150, 300);
+  }
+}
+
 export function renderGame(game, canvas, info = {}) {
   if (!game || !Array.isArray(game.board) || game.board.length !== 20) throw new TypeError('A valid game state is required');
   if (!canvas || typeof canvas.getContext !== 'function') throw new TypeError('A canvas element is required');
@@ -30,6 +47,7 @@ export function renderGame(game, canvas, info = {}) {
     for (let x = 0; x < 10; x += 1) drawCell(context, x, y, game.board[y][x]);
   }
   drawPiece(context, game.current);
+  drawStatePrompt(context, game.status);
   setText(info, 'score', game.score);
   setText(info, 'lines', game.lines);
   setText(info, 'level', game.level);
