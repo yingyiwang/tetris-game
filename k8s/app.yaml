@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tetris-game
+  namespace: tetris-game
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: tetris-game}
+  template:
+    metadata:
+      labels: {app: tetris-game}
+    spec:
+      containers:
+        - name: app
+          image: clawpilotacrtvxnd4is2peag.azurecr.io/tetris-game:latest
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 15}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+          securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tetris-game
+  namespace: tetris-game
+spec:
+  selector: {app: tetris-game}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tetris-game
+  namespace: tetris-game
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: webapprouting.kubernetes.azure.com
+  tls: [{hosts: [tetris-game.57-158-72-27.sslip.io, aisdlc-tetris-game.eastasia.cloudapp.azure.com], secretName: tetris-game-tls}]
+  rules:
+    - host: tetris-game.57-158-72-27.sslip.io
+      http:
+        paths: [{path: /, pathType: Prefix, backend: {service: {name: tetris-game, port: {number: 80}}}}]
+    - host: aisdlc-tetris-game.eastasia.cloudapp.azure.com
+      http:
+        paths: [{path: /, pathType: Prefix, backend: {service: {name: tetris-game, port: {number: 80}}}}]
