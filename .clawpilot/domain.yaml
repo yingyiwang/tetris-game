@@ -1,0 +1,115 @@
+version: 1
+objects:
+- name: 游戏
+  fields:
+  - 棋盘
+  - 当前方块
+  - 下一个方块
+  - 分数
+  - 累计消除行数
+  - 等级
+  - 下落间隔
+  states:
+  - 运行中
+  - 暂停
+  - 结束
+- name: 棋盘
+  fields:
+  - 列数：10
+  - 行数：20
+  - 已锁定方块格
+  states: []
+- name: 方块
+  fields:
+  - 种类：I/O/T/S/Z/J/L
+  - 位置
+  - 朝向
+  states:
+  - 待生成
+  - 下落中
+  - 已锁定
+- name: 方块袋
+  fields:
+  - 待取出的方块种类
+  states: []
+rules:
+- id: R-seven-bag
+  desc: 采用7-bag随机生成方块，每袋包含七种标准方块各一个；显示下一个方块。
+  source: REQ-0028
+- id: R-spawn-position
+  desc: 新方块生成于第0行，水平起始列为floor((10-方块宽度)/2)。
+  source: REQ-0028
+- id: R-spawn-overlap-end
+  desc: 新方块生成位置与已锁定方块重叠时，游戏结束。
+  source: REQ-0028
+- id: R-horizontal-move
+  desc: 左右操作使当前方块向相应方向移动一格；发生碰撞时保持原位。
+  source: REQ-0028
+- id: R-soft-drop
+  desc: 软降使当前方块下移一格；无法下移时保持原位并锁定。
+  source: REQ-0028
+- id: R-hard-drop
+  desc: 硬降将当前方块落到最低合法位置并立即锁定。
+  source: REQ-0028
+- id: R-clockwise-rotation
+  desc: 方块仅顺时针旋转；旋转后碰撞墙、底或已锁定方块时保持原朝向，不进行墙踢。
+  source: REQ-0028
+- id: R-clear-full-rows
+  desc: 消除填满的整行，并压缩其上方行。
+  source: REQ-0028
+- id: R-line-clear-score
+  desc: 一次消除1、2、3、4行分别累加100、300、500、800分。
+  source: REQ-0028
+- id: R-level-by-lines
+  desc: 初始等级为1，累计每消除10行等级增加1。
+  source: REQ-0028
+- id: R-drop-interval
+  desc: 自动下落间隔为max(100, 1000-(等级-1)*100)毫秒，初始为1000毫秒。
+  source: REQ-0028
+- id: R-pause-resume
+  desc: P在运行与暂停之间切换；暂停时冻结自动下落并忽略移动、旋转和下落输入。
+  source: REQ-0028
+- id: R-ended-input
+  desc: 游戏结束后忽略除重新开始外的所有输入。
+  source: REQ-0028
+- id: R-restart
+  desc: R重新开始游戏，重置棋盘、方块、分数、行数、等级和结束状态，并立即开始。
+  source: REQ-0028
+- id: R-key-bindings
+  desc: ←/→左右移动，↓软降，空格硬降，↑或X顺时针旋转，P暂停或继续，R重新开始。
+  source: REQ-0028
+- id: R-game-status-display
+  desc: 显示当前方块、下一个方块、分数、累计行数、等级及暂停或结束提示。
+  source: REQ-0028
+confusables:
+- concept: 7-bag随机
+  not:
+  - 每次独立随机抽取方块，允许一袋内重复而缺少其他种类
+- concept: 软降
+  not:
+  - 直接落到底部
+  - 无法下移时仅停住而不锁定
+- concept: 硬降
+  not:
+  - 只下移一格
+  - 落到底部后等待而不立即锁定
+- concept: 旋转碰撞
+  not:
+  - 通过墙踢调整位置完成旋转
+  - 碰撞时改变朝向
+- concept: 暂停
+  not:
+  - 游戏结束
+  - 仍接受移动、旋转或下落输入
+- concept: 游戏结束
+  not:
+  - 可通过P继续
+  - 仅因方块触及底部就结束
+- concept: 等级与下落速度
+  not:
+  - 按得分提升等级
+  - 下落间隔可以低于100毫秒
+- concept: 项目范围
+  not:
+  - 报销门户功能
+  - 多人游戏、排行榜或持久化服务
