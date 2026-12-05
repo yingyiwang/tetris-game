@@ -1,27 +1,26 @@
-version: 1
+version: 2
 objects:
 - name: 游戏
   fields:
-  - 棋盘
+  - 分数
+  - 已消除行数
+  - 等级
+  - 状态
   - 当前方块
   - 下一个方块
-  - 分数
-  - 累计消除行数
-  - 等级
-  - 下落间隔
   states:
-  - 运行中
-  - 暂停
-  - 结束
+  - Playing
+  - Paused
+  - Game Over
 - name: 棋盘
   fields:
-  - 列数：10
-  - 行数：20
-  - 已锁定方块格
+  - 宽度（10列）
+  - 高度（20行）
+  - 已锁定方块
   states: []
 - name: 方块
   fields:
-  - 种类：I/O/T/S/Z/J/L
+  - 类型
   - 位置
   - 朝向
   states:
@@ -32,6 +31,11 @@ objects:
   fields:
   - 待取出的方块种类
   states: []
+- name: 方块序列
+  fields:
+  - 方块类型序列
+  states:
+  - 7-bag 随机生成
 rules:
 - id: R-seven-bag
   desc: 采用7-bag随机生成方块，每袋包含七种标准方块各一个；显示下一个方块。
@@ -81,6 +85,39 @@ rules:
 - id: R-game-status-display
   desc: 显示当前方块、下一个方块、分数、累计行数、等级及暂停或结束提示。
   source: REQ-0028
+- id: R-BOARD-SIZE
+  desc: 棋盘为 10 列、20 行。
+  source: REQ-0029
+- id: R-SEVEN-BAG
+  desc: 方块按 7-bag 规则随机生成。
+  source: REQ-0029
+- id: R-PIECE-SPAWN
+  desc: I 块垂直生成于第 3 至第 6 列。
+  source: REQ-0029
+- id: R-COLLISION-GAME-OVER
+  desc: 新方块生成位置与已锁定方块重叠时，游戏立即结束。
+  source: REQ-0029
+- id: R-ROTATION-REJECT
+  desc: 旋转后若与墙、底部或已锁定方块碰撞，方块保持原朝向且不移动；不执行墙踢。
+  source: REQ-0029
+- id: R-ROW-CLEAR-SCORING
+  desc: 消除行数会累加分数；单行得 100 分、双行得 300 分，并按相应消行规则计分。
+  source: REQ-0029
+- id: R-LEVEL-PROGRESSION
+  desc: 累计每消除 10 行，等级提升 1 级。
+  source: REQ-0029
+- id: R-GRAVITY-INTERVAL
+  desc: 下落间隔为 max(100, 1000-(等级-1)*100) 毫秒；等级 2 的间隔为 900 毫秒。
+  source: REQ-0029
+- id: R-PAUSE-INPUT
+  desc: 暂停时自动下落冻结，并忽略移动输入；按 P 可暂停或恢复。
+  source: REQ-0029
+- id: R-RESTART-RESET
+  desc: 按 R 重启后棋盘清空，分数、行数和等级重置为 0、0、1，状态变为 Playing。
+  source: REQ-0029
+- id: R-KEY-CONTROLS
+  desc: ←/→移动，↓软降，空格硬降，↑/X顺时针旋转，P暂停或恢复，R重启。
+  source: REQ-0029
 confusables:
 - concept: 7-bag随机
   not:
@@ -107,9 +144,20 @@ confusables:
   - 仅因方块触及底部就结束
 - concept: 等级与下落速度
   not:
-  - 按得分提升等级
-  - 下落间隔可以低于100毫秒
+  - 每消除一行就提升等级；等级提升后下落间隔变长
 - concept: 项目范围
   not:
   - 报销门户功能
   - 多人游戏、排行榜或持久化服务
+- concept: 游戏状态
+  not:
+  - Paused 等同于 Game Over；暂停时自动下落仍继续或移动输入仍生效
+- concept: 旋转碰撞处理
+  not:
+  - 发生碰撞后仍改变朝向或位置；通过墙踢调整位置
+- concept: I 块生成位置
+  not:
+  - 将水平生成位置规则套用于垂直生成；垂直生成列不是第 3 至第 6 列
+- concept: 消行计分
+  not:
+  - 将双行消除计为 200 分

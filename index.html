@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tetris</title>
+  <style>
+    body { margin: 0; padding: 24px; color: #e5e7eb; background: #111827; font-family: sans-serif; }
+    main { display: flex; align-items: flex-start; gap: 24px; }
+    #gameCanvas { display: block; border: 1px solid #374151; }
+    aside { min-width: 180px; }
+    #nextCanvas { display: block; margin-top: 12px; border: 1px solid #374151; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="gameCanvas" width="300" height="600" aria-label="Tetris game board"></canvas>
+    <aside>
+      <div id="gameInfo">Score: 0 / Lines: 0 / Level: 1 / Playing</div>
+      <canvas id="nextCanvas" width="120" height="120" aria-label="Next piece preview"></canvas>
+    </aside>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

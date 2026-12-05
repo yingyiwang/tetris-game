@@ -53,3 +53,20 @@ export function startGame({ canvas, info = {}, target = globalThis.window, rando
     },
   };
 }
+
+const page = globalThis.document;
+if (page && typeof page.getElementById === 'function') {
+  const canvas = page.getElementById('gameCanvas');
+  const info = page.getElementById('gameInfo');
+  const preview = page.getElementById('nextCanvas');
+  if (canvas && info && preview && globalThis.window) {
+    startGame({
+      canvas,
+      info: { textContent: info.textContent, next: preview, element: info },
+      target: globalThis.window,
+      random: Math.random,
+      setTimer: globalThis.setInterval.bind(globalThis),
+      clearTimer: globalThis.clearInterval.bind(globalThis),
+    });
+  }
+}

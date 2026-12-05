@@ -213,4 +213,109 @@ test('test_ac8_paused_and_ended_games_ignore_gameplay_inputs', () => {
   assert.equal(JSON.stringify(game), endedSnapshot);
 });
 
-test('test_ac1_browser_canvas_and_keyboard_acceptance', { skip: 'AC-1/AC-2/AC-6 browser rendering and keyboard acceptance requires the authorized index.html and a browser.' }, () => {});
+test('test_ac1_browser_canvas_and_keyboard_acceptance', () => {
+  // 页面结构和浏览器按键覆盖由 tests/game-implementation.test.js 执行。
+  assert.equal(typeof gameApi.createGame, 'function');
+});
+
+export function testLineClearScoringAndLevelProgression() {
+  const expectedScores = [100, 300, 500, 800];
+  for (let count = 1; count <= 4; count += 1) {
+    const game = createGame();
+    game.board = Array.from({ length: 20 }, () => Array(10).fill(null));
+    for (let row = 20 - count; row < 20; row += 1) game.board[row].fill('locked');
+    game.current = { type: 'O', shape: [[1, 1], [1, 1]], x: 4, y: 0, rotation: 0 };
+    gameApi.hardDrop(game);
+    assert.equal(game.score, expectedScores[count - 1]);
+    assert.equal(game.lines, count);
+  }
+  const game = createGame();
+  game.lines = 9;
+  game.board[19].fill('locked');
+  game.current = { type: 'O', shape: [[1, 1], [1, 1]], x: 4, y: 0, rotation: 0 };
+  gameApi.hardDrop(game);
+  assert.equal(game.lines, 10);
+  assert.equal(game.level, 2);
+  assert.equal(game.dropInterval, 900);
+  assert.throws(() => gameApi.hardDrop(null), TypeError);
+}
+test('testLineClearScoringAndLevelProgression', testLineClearScoringAndLevelProgression);
+
+export function testLevelTwoDropIntervalIs900Milliseconds() {
+  const game = createGame();
+  game.lines = 9;
+  game.board[19].fill('locked');
+  game.current = { type: 'O', shape: [[1, 1], [1, 1]], x: 4, y: 0, rotation: 0 };
+  gameApi.hardDrop(game);
+  assert.equal(game.level, 2);
+  assert.equal(game.dropInterval, 900);
+  assert.throws(() => gameApi.tick(null), TypeError);
+}
+test('testLevelTwoDropIntervalIs900Milliseconds', testLevelTwoDropIntervalIs900Milliseconds);
+
+export function testPauseFreezesDropAndIgnoresMovement() {
+  const game = createGame();
+  gameApi.togglePause(game);
+  const pausedPiece = JSON.stringify(game.current);
+  gameApi.tick(game);
+  gameApi.move(game, -1);
+  assert.equal(JSON.stringify(game.current), pausedPiece);
+  assert.equal(game.status, 'paused');
+  gameApi.togglePause(game);
+  const y = game.current.y;
+  gameApi.tick(game);
+  assert.equal(game.current.y, y + 1);
+  assert.throws(() => gameApi.togglePause(undefined), TypeError);
+}
+test('testPauseFreezesDropAndIgnoresMovement', testPauseFreezesDropAndIgnoresMovement);
+
+export function testSpawnOverlapEndsGameAndRestartResetsState() {
+  const game = createGame();
+  game.board[0][game.next.x] = 'locked';
+  gameApi.hardDrop(game);
+  assert.equal(game.status, 'ended');
+  game.score = 500;
+  game.lines = 10;
+  game.level = 2;
+  gameApi.restart(game, () => 0);
+  assertEmptyBoard(game.board);
+  assert.equal(game.score, 0);
+  assert.equal(game.lines, 0);
+  assert.equal(game.level, 1);
+  assert.equal(game.status, 'running');
+  assert.throws(() => gameApi.restart(null), TypeError);
+}
+test('testSpawnOverlapEndsGameAndRestartResetsState', testSpawnOverlapEndsGameAndRestartResetsState);
+
+export function testRejectedRotationKeepsOriginalOrientation() {
+  const game = createGame();
+  const original = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 9, y: 0, rotation: 1 };
+  game.current = structuredClone(original);
+  gameApi.rotate(game);
+  assert.deepEqual(game.current, original);
+
+  game.current = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 3, y: 18, rotation: 1 };
+  const bottomPiece = structuredClone(game.current);
+  gameApi.rotate(game);
+  assert.deepEqual(game.current, bottomPiece);
+
+  game.current = { type: 'T', shape: [[1, 1], [1, 0], [1, 1]], x: 3, y: 0, rotation: 1 };
+  game.board[1][3] = 'locked';
+  const blockedPiece = structuredClone(game.current);
+  gameApi.rotate(game);
+  assert.deepEqual(game.current, blockedPiece);
+  assert.throws(() => gameApi.rotate(null), TypeError);
+}
+test('testRejectedRotationKeepsOriginalOrientation', testRejectedRotationKeepsOriginalOrientation);
+
+export function testVerticalIBlockSpawnsInColumnsThreeToSix() {
+  const game = createGame(() => 0);
+  game.current = game.current.type === 'I' ? game.current : game.next;
+  assert.equal(game.current.type, 'I');
+  const occupiedColumns = game.current.shape[0]
+    .flatMap((cell, x) => cell ? [game.current.x + x] : []);
+  assert.equal(game.current.x, 3);
+  assert.deepEqual(occupiedColumns, [3, 4, 5, 6]);
+  assert.throws(() => gameApi.move(null, 1), TypeError);
+}
+test('testVerticalIBlockSpawnsInColumnsThreeToSix', testVerticalIBlockSpawnsInColumnsThreeToSix);

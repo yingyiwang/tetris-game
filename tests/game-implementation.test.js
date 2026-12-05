@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as game from '../src/game.js';
 import { renderGame } from '../src/renderer.js';
 import { startGame } from '../src/main.js';
@@ -13,6 +14,21 @@ function makeContext() {
 function makeCanvas() {
   return { getContext: () => makeContext(), width: 0, height: 0 };
 }
+
+export function testIndexHtmlProvidesRequiredGameElements() {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<canvas\b[^>]*id="gameCanvas"[^>]*width="300"[^>]*height="600"/);
+  assert.match(html, /<canvas\b[^>]*id="nextCanvas"[^>]*width="120"[^>]*height="120"/);
+  assert.match(html, /<[^>]+\bid="gameInfo"/);
+  assert.match(html, /Score: 0 \/ Lines: 0 \/ Level: 1 \/ Playing/);
+}
+test('testIndexHtmlProvidesRequiredGameElements', testIndexHtmlProvidesRequiredGameElements);
+
+export function testIndexHtmlLoadsMainModule() {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="src\/main\.js")[^>]*><\/script>/);
+}
+test('testIndexHtmlLoadsMainModule', testIndexHtmlLoadsMainModule);
 
 test('createsInitialGameState', () => {
   const state = game.createGame({ random: () => 0 });
@@ -198,6 +214,20 @@ test('rendersCanvasAndUsesTextOnlyForStatus', () => {
   assert.throws(() => renderGame(null, canvas), TypeError);
 });
 
+test('rendersPageInformationUsingTextContent', () => {
+  const state = game.createGame({ random: () => 0 });
+  const info = { textContent: '', next: makeCanvas() };
+  const canvas = makeCanvas();
+  renderGame(state, canvas, info);
+  assert.equal(info.textContent, 'Score: 0 / Lines: 0 / Level: 1 / Playing');
+  state.status = 'paused';
+  renderGame(state, canvas, info);
+  assert.equal(info.textContent, 'Score: 0 / Lines: 0 / Level: 1 / Paused');
+  state.status = 'ended';
+  renderGame(state, canvas, info);
+  assert.equal(info.textContent, 'Score: 0 / Lines: 0 / Level: 1 / Game Over');
+});
+
 test('connectsKeyboardAndTimersAndCanStop', () => {
   const listeners = new Map();
   const target = {
@@ -231,3 +261,109 @@ test('connectsKeyboardAndTimersAndCanStop', () => {
   assert.throws(() => startGame({ canvas: makeCanvas(), target, setTimer: 1 }), TypeError);
   assert.throws(() => startGame({ canvas: null, target }), TypeError);
 });
+
+export function testKeyboardControlsMoveDropRotatePauseAndRestart() {
+  const listeners = new Map();
+  const target = {
+    addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); },
+  };
+  const app = startGame({ canvas: makeCanvas(), target, random: () => 0, setTimer: () => 1, clearTimer() {} });
+  const keydown = (key) => listeners.get('keydown')({ key, preventDefault() {} });
+  const initialX = app.game.current.x;
+  keydown('ArrowLeft');
+  assert.equal(app.game.current.x, initialX - 1);
+  keydown('ArrowRight');
+  assert.equal(app.game.current.x, initialX);
+  const initialY = app.game.current.y;
+  keydown('ArrowDown');
+  assert.equal(app.game.current.y, initialY + 1);
+  const initialRotation = app.game.current.rotation;
+  keydown('ArrowUp');
+  assert.equal(app.game.current.rotation, (initialRotation + 1) % 4);
+  keydown('p');
+  assert.equal(app.game.status, 'paused');
+  const pausedX = app.game.current.x;
+  keydown('ArrowLeft');
+  assert.equal(app.game.current.x, pausedX);
+  keydown('p');
+  assert.equal(app.game.status, 'running');
+  app.game.score = 300;
+  keydown('r');
+  assert.equal(app.game.score, 0);
+  assert.equal(app.game.status, 'running');
+  app.stop();
+}
+test('testKeyboardControlsMoveDropRotatePauseAndRestart', testKeyboardControlsMoveDropRotatePauseAndRestart);
+
+export function testHardDropLocksImmediately() {
+  const listeners = new Map();
+  const target = {
+    addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); },
+  };
+  const app = startGame({ canvas: makeCanvas(), target, random: () => 0, setTimer: () => 1, clearTimer() {} });
+  listeners.get('keydown')({ key: ' ', preventDefault() {} });
+  assert.ok(occupied(app.game));
+  assert.equal(app.game.current.y, 0);
+  app.stop();
+}
+test('testHardDropLocksImmediately', testHardDropLocksImmediately);
+
+export async function testPageModuleStartsGameWhenElementsExist() {
+  const originals = {
+    document: globalThis.document,
+    window: globalThis.window,
+    setInterval: globalThis.setInterval,
+    clearInterval: globalThis.clearInterval,
+  };
+  const listeners = new Map();
+  const timers = new Map();
+  let timerId = 0;
+  const target = {
+    addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); },
+  };
+  const info = { textContent: '' };
+  const canvas = makeCanvas();
+  const preview = makeCanvas();
+  globalThis.document = { getElementById(id) { return ({ gameCanvas: canvas, gameInfo: info, nextCanvas: preview })[id] ?? null; } };
+  globalThis.window = target;
+  globalThis.setInterval = (callback, delay) => { const id = ++timerId; timers.set(id, { callback, delay }); return id; };
+  globalThis.clearInterval = (id) => timers.delete(id);
+  try {
+    await import(`../src/main.js?page-start-${Date.now()}`);
+    assert.equal(info.textContent, 'Score: 0 / Lines: 0 / Level: 1 / Playing');
+    assert.equal(preview.width, 120);
+    assert.equal(listeners.has('keydown'), true);
+    let prevented = false;
+    listeners.get('keydown')({ key: 'ArrowLeft', preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(timers.size, 1);
+    listeners.get('keydown')({ key: 'r', preventDefault() {} });
+    assert.equal(info.textContent, 'Score: 0 / Lines: 0 / Level: 1 / Playing');
+  } finally {
+    for (const id of timers.keys()) globalThis.clearInterval(id);
+    globalThis.document = originals.document;
+    globalThis.window = originals.window;
+    globalThis.setInterval = originals.setInterval;
+    globalThis.clearInterval = originals.clearInterval;
+  }
+}
+test('testPageModuleStartsGameWhenElementsExist', testPageModuleStartsGameWhenElementsExist);
+
+export async function testPageModuleDoesNotStartWithoutRequiredElements() {
+  const originalDocument = globalThis.document;
+  const originalWindow = globalThis.window;
+  const listeners = new Map();
+  globalThis.document = { getElementById() { return null; } };
+  globalThis.window = { addEventListener(name, fn) { listeners.set(name, fn); }, removeEventListener() {} };
+  try {
+    await import(`../src/main.js?page-missing-elements-${Date.now()}`);
+    assert.equal(listeners.size, 0);
+  } finally {
+    globalThis.document = originalDocument;
+    globalThis.window = originalWindow;
+  }
+}
+test('testPageModuleDoesNotStartWithoutRequiredElements', testPageModuleDoesNotStartWithoutRequiredElements);
