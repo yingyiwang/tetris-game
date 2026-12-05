@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>俄罗斯方块 · 游戏原型</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--panel:#191e2b;--line:#2b3345;--muted:#98a3b8;--text:#eff3fb;--accent:#a78bfa;--cyan:#67e8f9}
+*{box-sizing:border-box}
+body{margin:0;padding:52px 18px 36px;background:radial-gradient(ellipse at 15% 0,#242140 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.banner{position:fixed;z-index:5;inset:0 0 auto;background:#30234c;color:#eee6ff;text-align:center;padding:11px;font-size:14px;font-weight:700;border-bottom:1px solid #594476}
+main{max-width:1000px;margin:25px auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
+h1{margin:0;font-size:25px;letter-spacing:.3px}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.tag{border:1px solid #554576;color:#d4c4ff;border-radius:99px;padding:5px 11px;font-size:12px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(300px,1fr) 260px;gap:16px;align-items:start}
+.card{background:linear-gradient(145deg,#1c2231,#171b27);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 32px #0003}
+.game-area{display:flex;justify-content:center;align-items:flex-start;gap:16px}
+#board{display:block;width:300px;height:600px;border:1px solid #3a4359;border-radius:5px;background:#0c1019}
+.side{width:128px;flex:none}
+.label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+#next{display:block;width:120px;height:120px;margin-top:7px;background:#111621;border:1px solid var(--line);border-radius:8px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.metric{background:#111621;border:1px solid #252d3c;border-radius:9px;padding:9px}
+.metric span{display:block;color:var(--muted);font-size:11px}
+.metric strong{font-size:20px;font-variant-numeric:tabular-nums}
+.interval{margin-top:10px;color:var(--muted);font-size:12px}
+.status{margin-top:12px;padding:9px 10px;border:1px solid #394157;border-radius:9px;color:#cbd5e1;font-size:13px;min-height:40px}
+.status.pause{border-color:#9672df;background:#291f3c;color:#dfd0ff}
+.status.over{border-color:#a84b5a;background:#381b25;color:#ffc0c8}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+button{font:inherit;color:var(--text);background:#252c3b;border:1px solid #3a4357;border-radius:8px;padding:9px 8px;cursor:pointer;transition:.15s}
+button:hover{background:#343d51;border-color:#69758d;transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button.primary{background:#6246a3;border-color:#856ac2}
+button.warn{color:#ffc5cd}
+.controls button{font-size:17px}
+.keyhelp{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.8}
+.sidecard{margin-top:12px}
+h2{font-size:15px;margin:0 0 10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.actions button{font-size:12px;padding:8px 5px}
+.note{font-size:12px;color:var(--muted);margin:9px 0 0}
+.demo{margin-top:16px}
+.demo h2{margin-bottom:4px}
+.demo p{margin:0 0 12px;color:var(--muted);font-size:12px}
+.demo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.demo-grid button{text-align:left;font-size:12px;line-height:1.4}
+.paths{margin-top:16px}
+.paths h2{margin-bottom:9px}
+.paths ol{padding-left:22px;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:7px 24px;color:#d3d9e5;font-size:12px}
+.paths li::marker{color:var(--accent);font-weight:700}
+.toast{position:fixed;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:#29243a;border:1px solid #6b5b8f;border-radius:9px;padding:9px 14px;color:#eee7ff;font-size:13px;transition:.2s;z-index:6}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:700px){body{padding:52px 10px 24px}.layout{grid-template-columns:1fr}.game-area{gap:10px}.card{padding:12px}.demo-grid{grid-template-columns:1fr 1fr}.paths ol{grid-template-columns:1fr}header{align-items:flex-start}.tag{font-size:10px}}
+@media(max-width:410px){.game-area{gap:7px}#board{width:min(300px,calc(100vw - 160px));height:auto;aspect-ratio:1/2}.side{width:120px}.metrics{gap:5px}.metric{padding:7px}.metric strong{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="banner">原型 · 仅供业务确认，非最终实现</div>
+<main>
+<header>
+<div><h1>俄罗斯方块</h1><div class="sub">纯前端游戏原型 · 10 × 20 棋盘</div></div>
+<div class="tag">键盘可玩 · 无后端</div>
+</header>
+
+<div class="layout">
+<section class="card">
+<div class="game-area">
+<canvas id="board" width="300" height="600" aria-label="10列20行俄罗斯方块棋盘"></canvas>
+<div class="side">
+<div class="label">下一个 NEXT</div>
+<canvas id="next" width="120" height="120"></canvas>
+<div class="metrics">
+<div class="metric"><span>分数</span><strong id="score">0</strong></div>
+<div class="metric"><span>行数</span><strong id="lines">0</strong></div>
+<div class="metric"><span>等级</span><strong id="level">1</strong></div>
+<div class="metric"><span>状态</span><strong id="miniStatus" style="font-size:14px">进行中</strong></div>
+</div>
+<div class="interval">下落间隔 <b id="interval">1000</b> ms</div>
+<div id="status" class="status">游戏进行中 · 按 P 暂停</div>
+</div>
+</div>
+<div class="controls" aria-label="点击操作">
+<button data-action="left" title="左移">←</button><button data-action="rotate" title="旋转">↻</button><button data-action="right" title="右移">→</button>
+<button data-action="down" title="软降">↓ 软降</button><button data-action="drop" title="硬降">⤓ 硬降</button><button data-action="pause" title="暂停/继续">Ⅱ 暂停</button>
+</div>
+<div class="keyhelp">键盘：←/→ 移动　↓ 软降　空格 硬降　↑/X 旋转<br>P 暂停/继续　R 重新开始（按键重复按浏览器默认行为）</div>
+</section>
+
+<aside>
+<section class="card">
+<h2>游戏操作</h2>
+<div class="actions">
+<button class="primary" data-action="restart">↻ 重新开始 R</button>
+<button data-action="pause">Ⅱ 暂停 / 继续 P</button>
+<button data-action="left">← 左移</button>
+<button data-action="right">→ 右移</button>
+<button data-action="down">↓ 软降</button>
+<button data-action="drop">⤓ 硬降</button>
+<button data-action="rotate">↻ 顺时针旋转</button>
+</div>
+<p class="note">旋转不带墙踢；暂停或结束时，游戏操作会被忽略。</p>
+</section>
+<section class="card sidecard">
+<h2>验收场景快捷演示</h2>
+<div class="actions">
+<button data-demo="left">左边界碰撞</button>
+<button data-demo="rotate">旋转碰撞</button>
+<button data-demo="soft">软降锁定</button>
+<button data-demo="topout">生成重叠 / 结束</button>
+</div>
+<p class="note">消行场景会预置棋盘，点击后按「硬降」验证消行、计分与等级。</p>
+</section>
+</aside>
+</div>
+
+<section class="card demo">
+<h2>消行与等级演示</h2>
+<p>选择场景预置待消除行；再按空格或点击「硬降」，可验证行压缩、分数累加及每 10 行升级。</p>
+<div class="demo-grid">
+<button data-demo="clear1">预置消除 1 行</button><button data-demo="clear2">预置消除 2 行</button>
+<button data-demo="clear3">预置消除 3 行</button><button data-demo="clear4">预置消除 4 行</button>
+<button data-demo="level10">预置 9 行 · 再消 1 行升级</button><button data-demo="level20">预置 19 行 · 再消 1 行升级</button>
+<button data-demo="restart">初始 / 重置状态</button><button data-demo="paused">暂停输入忽略演示</button>
+</div>
+</section>
+
+<section class="card paths">
+<h2>验收标准演示路径</h2>
+<ol>
+<li><b>AC-1</b> → 点击「初始 / 重置状态」；查看空棋盘、当前/下一个方块及 0 分、0 行、等级 1、1000ms。</li>
+<li><b>AC-2</b> → 使用方向键或点击对应操作；空格/「硬降」落到底并锁定，↑/X 或「旋转」顺时针转向。</li>
+<li><b>AC-3</b> → 点击「左边界碰撞」后按 ←；点击「旋转碰撞」后按 ↑；点击「软降锁定」后按 ↓。</li>
+<li><b>AC-4</b> → 选「预置消除 1/2/3/4 行」后硬降；再选 9 行或 19 行升级场景并硬降。</li>
+<li><b>AC-5</b> → 点击「生成重叠 / 结束」，随后按方向键确认忽略，再按 R 重开。</li>
+<li><b>AC-6</b> → 按 P 暂停、再按 P 继续；按 R 或点击重置，确认计分与棋盘清零。</li>
+<li><b>AC-7</b> → 本单文件原型供浏览器业务试用；Node 测试与 ES Module 源码需在项目实现中验收。</li>
+<li><b>AC-8</b> → 暂停后按移动/旋转/下落键；结束后也按任一操作键，确认状态不变。</li>
+</ol>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const W=10,H=20,CELL=30;
+const COLORS={I:"#54d9e8",O:"#f7d154",T:"#b38aff",S:"#74db83",Z:"#ff758b",J:"#72a3ff",L:"#ffad65"};
+const SHAPES={
+ I:[[1,1,1,1]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1]],
+ S:[[0,1,1],[1,1,0]],Z:[[1,1,0],[0,1,1]],
+ J:[[1,0,0],[1,1,1]],L:[[0,0,1],[1,1,1]]
+};
+const boardCanvas=document.querySelector("#board"),ctx=boardCanvas.getContext("2d");
+const nextCanvas=document.querySelector("#next"),nctx=nextCanvas.getContext("2d");
+const scoreEl=document.querySelector("#score"),linesEl=document.querySelector("#lines"),levelEl=document.querySelector("#level");
+const intervalEl=document.querySelector("#interval"),statusEl=document.querySelector("#status"),miniEl=document.querySelector("#miniStatus");
+let board,active,nextType,bag=[],score=0,lines=0,level=1,paused=false,over=false;
+let rng=Math.random,toastTimer;
+const clone=m=>m.map(r=>r.slice());
+function drawType(){if(!bag.length){bag=Object.keys(SHAPES);for(let i=bag.length-1;i>0;i--){const j=Math.min(i,Math.floor(Math.max(0,Math.min(.999999,rng()))*(i+1)));[bag[i],bag[j]]=[bag[j],bag[i]]}}return bag.pop()}
+function piece(type){const shape=clone(SHAPES[type]);return{type,shape,x:Math.floor((W-shape[0].length)/2),y:0}}
+function reset(){board=Array.from({length:H},()=>Array(W).fill(null));score=0;lines=0;level=1;paused=false;over=false;bag=[];active=null;nextType=drawType();spawn();refresh()}
+function spawn(){active=piece(nextType);nextType=drawType();if(collides(active,active.x,active.y,active.shape)){over=true;active=null}}
+function collides(p,x,y,shape){for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++)if(shape[r][c]){const xx=x+c,yy=y+r;if(xx<0||xx>=W||yy<0||yy>=H||(board[yy]&&board[yy][xx]))return true}return false}
+function rotate(m){return m[0].map((_,i)=>m.map(row=>row[i]).reverse())}
+function move(dx,dy){if(!active||paused||over)return false;if(!collides(active,active.x+dx,active.y+dy,active.shape)){active.x+=dx;active.y+=dy;refresh();return true}return false}
+function softDrop(){if(!active||paused||over)return;if(!collides(active,active.x,active.y+1,active.shape))active.y++;else lock();refresh()}
+function turn(){if(!active||paused||over)return;const rotated=rotate(active.shape);if(!collides(active,active.x,active.y,rotated))active.shape=rotated;refresh()}
+function hardDrop(){if(!active||paused||over)return;while(!collides(active,active.x,active.y+1,active.shape))active.y++;lock();refresh()}
+function lock(){if(!active)return;for(let r=0;r<active.shape.length;r++)for(let c=0;c<active.shape[r].length;c++)if(active.shape[r][c]){const y=active.y+r,x=active.x+c;if(y>=0&&y<H&&x>=0&&x<W)board[y][x]=active.type}
+let cleared=0;for(let y=H-1;y>=0;y--)if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(W).fill(null));cleared++;y++}
+if(cleared){score+=[0,100,300,500,800][cleared]||0;lines+=cleared;level=Math.floor(lines/10)+1}
+spawn()}
+function togglePause(){if(over){say("游戏已结束，按 R 重新开始");return}paused=!paused;refresh();say(paused?"已暂停：移动、旋转与下落输入已忽略":"继续游戏")}
+function interval(){return Math.max(100,1000-(level-1)*100)}
+function refresh(){drawBoard();drawNext();scoreEl.textContent=score;linesEl.textContent=lines;levelEl.textContent=level;intervalEl.textContent=interval();miniEl.textContent=over?"结束":paused?"暂停":"进行中";statusEl.textContent=over?"游戏结束 · 按 R 重新开始":paused?"已暂停 · 按 P 继续":"游戏进行中 · 按 P 暂停";statusEl.className="status"+(over?" over":paused?" pause":"")}
+function cell(c,x,y,size=CELL){c.fillStyle=COLORS[x]||"#fff";c.fillRect(y*size+1,x*size+1,size-2,size-2);c.fillStyle="#ffffff2a";c.fillRect(y*size+3,x*size+3,size-6,3);c.strokeStyle="#ffffff22";c.strokeRect(y*size+1.5,x*size+1.5,size-3,size-3)}
+function drawBoard(){ctx.clearRect(0,0,300,600);ctx.fillStyle="#0c1019";ctx.fillRect(0,0,300,600);ctx.strokeStyle="#202838";ctx.lineWidth=1;for(let x=0;x<=W;x++){ctx.beginPath();ctx.moveTo(x*CELL+.5,0);ctx.lineTo(x*CELL+.5,600);ctx.stroke()}for(let y=0;y<=H;y++){ctx.beginPath();ctx.moveTo(0,y*CELL+.5);ctx.lineTo(300,y*CELL+.5);ctx.stroke()}
+for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(board?.[y]?.[x])cell(ctx,x,board[y][x]);
+if(active)for(let r=0;r<active.shape.length;r++)for(let c=0;c<active.shape[r].length;c++)if(active.shape[r][c])cell(ctx,active.x+c,active.type,active.y+r)}
+function drawNext(){nctx.clearRect(0,0,120,120);nctx.fillStyle="#111621";nctx.fillRect(0,0,120,120);if(!nextType)return;const m=SHAPES[nextType],s=23,ox=(120-m[0].length*s)/2,oy=(120-m.length*s)/2;for(let r=0;r<m.length;r++)for(let c=0;c<m[r].length;c++)if(m[r][c]){nctx.fillStyle=COLORS[nextType];nctx.fillRect(ox+c*s+1,oy+r*s+1,s-2,s-2);nctx.fillStyle="#ffffff35";nctx.fillRect(ox+c*s+3,oy+r*s+3,s-6,3)}}
+function say(text){const el=document.querySelector("#toast");el.textContent=text;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),1700)}
+function ignored(){say(over?"游戏已结束：仅 R 可重新开始":"游戏已暂停：按 P 继续")}
+function action(a){if(a==="restart"){reset();say("已重新开始");return}if(a==="pause"){togglePause();return}if(over||paused){ignored();return}if(a==="left")move(-1,0);if(a==="right")move(1,0);if(a==="down")softDrop();if(a==="drop")hardDrop();if(a==="rotate")turn()}
+document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action)));
+document.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(["arrowleft","arrowright","arrowdown","arrowup"," ","p","r","x"].includes(k))e.preventDefault();if(k==="r"){action("restart");return}if(k==="p"){action("pause");return}if(over||paused){if(["arrowleft","arrowright","arrowdown","arrowup"," ","x"].includes(k))ignored();return}if(k==="arrowleft")action("left");else if(k==="arrowright")action("right");else if(k==="arrowdown")action("down");else if(k===" " )action("drop");else if(k==="arrowup"||k==="x")action("rotate")});
+function prep(type){reset();paused=false;over=false}
+function fillRows(rows,holes){for(const y of rows)for(let x=0;x<W;x++)if(!holes(y,x))board[y][x]="J"}
+function demo(name){
+if(name==="restart"){reset();say("初始棋盘已重置");return}
+if(name==="paused"){reset();paused=true;refresh();say("已暂停：尝试操作键确认输入被忽略");return}
+if(name==="left"){prep();active={type:"O",shape:clone(SHAPES.O),x:0,y:4};refresh();say("已贴左边界，按 ← 验证移动碰撞");return}
+if(name==="rotate"){prep();active={type:"I",shape:[[1],[1],[1],[1]],x:9,y:5};refresh();say("I 方块贴右边界，按 ↑ 验证旋转被拒绝");return}
+if(name==="soft"){prep();active={type:"O",shape:clone(SHAPES.O),x:4,y:18};refresh();say("方块已在底部，按 ↓ 将锁定并生成新块");return}
+if(name==="topout"){prep();nextType="O";for(let x=4;x<6;x++)board[0][x]="T";active={type:"I",shape:clone(SHAPES.I),x:3,y:19};refresh();say("按硬降锁定：下一块 O 与顶行重叠，触发结束");return}
+const n=Number(name.slice(-1));if(name.startsWith("clear")&&n){
+prep();let shape,type,x,y,rows,holes;
+if(n===1){type="I";shape=clone(SHAPES.I);x=3;y=19;rows=[19];holes=(r,c)=>c>=3&&c<=6}
+if(n===2){type="O";shape=clone(SHAPES.O);x=4;y=18;rows=[18,19];holes=(r,c)=>c===4||c===5}
+if(n===3){type="L";shape=[[1,0],[1,0],[1,1]];x=4;y=17;rows=[17,18,19];holes=(r,c)=>c===4||(r===19&&c===5)}
+if(n===4){type="I";shape=[[1],[1],[1],[1]];x=4;y=16;rows=[16,17,18,19];holes=(r,c)=>c===4}
+fillRows(rows,holes);active={type,shape,x,y};refresh();say(`已预置 ${n} 行，按硬降完成消行`);return}
+if(name==="level10"||name==="level20"){prep();const base=name==="level10"?9:19;lines=base;level=Math.floor(lines/10)+1;score=0;fillRows([19],(r,c)=>c>=3&&c<=6);active={type:"I",shape:clone(SHAPES.I),x:3,y:19};refresh();say(`已预置累计 ${base} 行，硬降消 1 行验证升级`)}
+}
+document.querySelectorAll("[data-demo]").forEach(b=>b.addEventListener("click",()=>demo(b.dataset.demo)));
+let elapsed=0;setInterval(()=>{if(!paused&&!over){elapsed+=50;if(elapsed>=interval()){elapsed=0;softDrop()}}},50);
+reset();
+</script>
+</body>
+</html>
