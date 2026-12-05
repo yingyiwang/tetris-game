@@ -1,0 +1,30 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ticket: {required: false}
+      preview: {required: false, default: "false"}
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ fromJSON(secrets.AZURE_CREDENTIALS).clientId }}
+          tenant-id: ${{ fromJSON(secrets.AZURE_CREDENTIALS).tenantId }}
+          subscription-id: ${{ fromJSON(secrets.AZURE_CREDENTIALS).subscriptionId }}
+      - run: az acr build -r clawpilotacrtvxnd4is2peag -t tetris-game:${{ github.sha }} --build-arg VERSION=${GITHUB_SHA::7} .
+      - if: inputs.preview != 'true'
+        run: |
+          sudo az aks install-cli
+          az aks get-credentials -g ${{ secrets.AKS_RESOURCE_GROUP }} -n ${{ secrets.AKS_CLUSTER }}
+          kubelogin convert-kubeconfig -l azurecli
+          kubectl apply -f k8s/app.yaml
+          kubectl -n tetris-game set image deploy/tetris-game app=clawpilotacrtvxnd4is2peag.azurecr.io/tetris-game:${{ github.sha }}
+          kubectl -n tetris-game rollout status deploy/tetris-game --timeout=180s || (kubectl -n tetris-game rollout undo deploy/tetris-game && exit 1)
