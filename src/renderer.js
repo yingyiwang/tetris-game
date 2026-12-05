@@ -34,7 +34,13 @@ export function renderGame(game, canvas, info = {}) {
   setText(info, 'lines', game.lines);
   setText(info, 'level', game.level);
   setText(info, 'interval', `${game.dropInterval}ms`);
-  setText(info, 'status', game.status === 'paused' ? 'Paused' : game.status === 'ended' ? 'Game over' : '');
+  const legacyStatus = game.status === 'paused' ? 'Paused' : game.status === 'ended' ? 'Game over' : '';
+  setText(info, 'status', legacyStatus);
+  const pageInfo = info.element ?? (typeof info.textContent === 'string' ? info : null);
+  if (pageInfo) {
+    const status = game.status === 'paused' ? 'Paused' : game.status === 'ended' ? 'Game Over' : 'Playing';
+    pageInfo.textContent = `Score: ${game.score} / Lines: ${game.lines} / Level: ${game.level} / ${status}`;
+  }
   if (info.next) {
     info.next.width = 120;
     info.next.height = 120;
