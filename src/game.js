@@ -51,7 +51,12 @@ function collides(game, piece) {
 function spawnNext(game) {
   game.current = game.next;
   game.next = makePiece(drawType(game));
-  if (collides(game, game.current)) game.status = 'ended';
+  // A spawn position is occupied when a locked cell lies within the new
+  // piece's top-aligned bounding area, including empty cells in its matrix.
+  const overlapsSpawnArea = game.current.shape.some((row, y) =>
+    row.some((_, x) => game.board[game.current.y + y]?.[game.current.x + x] !== null),
+  );
+  if (collides(game, game.current) || overlapsSpawnArea) game.status = 'ended';
 }
 
 function lockPiece(game) {
